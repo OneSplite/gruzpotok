@@ -1,0 +1,17 @@
+{
+  "name": "ГрузПоток",
+  "short_name": "ГрузПоток",
+  "description": "Заявки на грузоперевозки и уведомления по маршрутам",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0D0F",
+  "theme_color": "#0B0D0F",
+  "icons": [
+    {
+      "src": "/images/gruzpotok-icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

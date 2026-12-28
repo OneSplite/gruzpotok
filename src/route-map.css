@@ -1,0 +1,20 @@
+.gp-route-map-block { min-width: 0; width: 100%; margin: 14px 0; }
+.gp-route-map-heading {
+  margin-bottom: 8px;
+  color: var(--text, #f5f7fa);
+  font-size: 14px; font-weight: 660;
+}
+.gp-route-map-frame {
+  display: block; width: 100%; height: 460px;
+  border: 1px solid var(--border, #2b3036);
+  border-radius: 10px;
+  background: #14171d;
+}
+.gp-route-map-caption {
+  margin: 7px 0 0;
+  color: var(--muted, #a0a8b3);
+  font-size: 12px; line-height: 1.45;
+}
+@media (max-width: 500px) {
+  .gp-route-map-frame { height: 400px; }
+}

@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карта — ГрузПоток</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif; }
+  #map { width: 100%; height: 100%; background: #14171d; }
+
+  .seg {
+    position: absolute; z-index: 3; top: 8px; left: 8px;
+    display: none; padding: 3px; gap: 2px;
+    border-radius: 9px;
+    background: rgba(22,26,32,.92);
+    box-shadow: 0 2px 10px #0006;
+  }
+  .seg.visible { display: flex; }
+  .seg button {
+    min-height: 32px; padding: 0 12px;
+    border: 0; border-radius: 7px;
+    background: transparent; color: #cfd6de;
+    font: 600 12.5px system-ui, sans-serif;
+    cursor: pointer; white-space: nowrap;
+  }
+  .seg button.active { background: #c6ff00; color: #0e120c; }
+  .seg button:focus-visible { outline: 2px solid #c6ff00; outline-offset: 1px; }
+
+  .mini-col {
+    position: absolute; z-index: 3; right: 8px; top: 92px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .mini-col button {
+    width: 34px; height: 34px;
+    border: 0; border-radius: 8px;
+    background: rgba(22,26,32,.92); color: #cfd6de;
+    font-size: 14px; cursor: pointer;
+    box-shadow: 0 2px 10px #0006;
+  }
+  .mini-col button:focus-visible { outline: 2px solid #c6ff00; }
+
+  .status {
+    position: absolute; z-index: 3;
+    left: 50%; top: 50px;
+    transform: translateX(-50%);
+    padding: 6px 12px;
+    border-radius: 14px;
+    background: #c6ff00; color: #0e120c;
+    font: 700 12px system-ui, sans-serif;
+    white-space: nowrap;
+    display: none;
+    box-shadow: 0 3px 12px #0005;
+  }
+  .status.visible { display: block; }
+
+  .route-info {
+    position: absolute; z-index: 3;
+    left: 8px; right: 8px; bottom: 26px;
+    display: none; align-items: center; gap: 12px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(22,26,32,.93);
+    color: #eef2f6;
+    box-shadow: 0 3px 14px #0006;
+    font-size: 13px;
+  }
+  .route-info.visible { display: flex; }
+  .route-info b { font-weight: 800; }
+  .route-info .hint { color: #98a2ad; font-size: 10.5px; margin-top: 1px; }
+  .route-info .spacer { flex: 1; }
+  .route-info .reset {
+    width: 28px; height: 28px;
+    border: 0; border-radius: 7px;
+    background: #2a323c; color: #cfd6de;
+    font-size: 14px; cursor: pointer;
+  }
+
+  .city-count {
+    display: grid; place-items: center;
+    min-width: 26px; height: 26px; padding: 0 7px;
+    border-radius: 13px;
+    background: #1a9c53; color: #fff;
+    border: 2px solid #fff;
+    font: 800 12px system-ui, sans-serif;
+    box-shadow: 0 2px 8px #0006;
+    cursor: pointer;
+  }
+  .city-count.hot { background: #e8801a; }
+
+  .pin {
+    display: grid; place-items: center;
+    width: 30px; height: 30px;
+    border: 3px solid #fff; border-radius: 50%;
+    color: #fff; font-size: 13px; font-weight: 800;
+    box-shadow: 0 2px 8px #0007;
+    cursor: grab;
+  }
+  .pin-a { background: #1a9c53; }
+  .pin-b { background: #dd3b41; }
+
+  .sheet {
+    position: absolute; z-index: 4;
+    left: 0; right: 0; bottom: 0;
+    max-height: 58%;
+    display: none; flex-direction: column;
+    background: #1a1f27; color: #eef2f6;
+    border-radius: 13px 13px 0 0;
+    box-shadow: 0 -6px 24px #0009;
+  }
+  .sheet.visible { display: flex; }
+  .sheet-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 14px 8px;
+    border-bottom: 1px solid #262d36;
+  }
+  .sheet-head b { font-size: 14px; }
+  .sheet-close {
+    width: 30px; height: 30px;
+    border: 0; border-radius: 8px;
+    background: #262d36; color: #eef2f6;
+    font-size: 15px; cursor: pointer;
+  }
+  .sheet-list { overflow-y: auto; padding: 4px 10px 12px; }
+  .load-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 11px 6px;
+    border-bottom: 1px solid #232a33;
+    cursor: pointer;
+  }
+  .load-row:active { background: #232b35; }
+  .load-route { font-weight: 700; font-size: 13.5px; }
+  .load-meta { color: #98a2ad; font-size: 12px; margin-top: 2px; }
+  .load-price { font-weight: 800; font-size: 13.5px; color: #c6ff00; white-space: nowrap; }
+  .load-price.hot { color: #ffa53d; }
+
+  .loading {
+    position: absolute; z-index: 5; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: #14171d; color: #8b949e; font-size: 13px;
+  }
+
+  .maplibregl-ctrl-top-right { top: 8px; right: 8px; }
+  .maplibregl-ctrl-group { border-radius: 8px; box-shadow: 0 2px 10px #0006; }
+  .maplibregl-ctrl-group button { width: 34px; height: 34px; }
+  .maplibregl-ctrl-attrib { font-size: 10px; }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+<div class="loading" id="loading">Загрузка карты…</div>
+
+<div class="seg" id="seg">
+  <button class="active" id="tab-route">Маршрут</button>
+  <button id="tab-loads">Заявки</button>
+</div>
+
+<div class="mini-col">
+  <button id="btn-theme" title="Сменить тему">☀</button>
+  <button id="btn-locate" title="Где я">📍</button>
+</div>
+
+<div class="status" id="status"></div>
+
+<div class="route-info" id="route-info">
+  <div><b id="route-distance">—</b><div class="hint">по дорогам</div></div>
+  <div style="text-align:right"><b id="route-time">—</b><div class="hint">время в пути</div></div>
+  <div class="spacer"></div>
+  <button class="reset" id="btn-reset" aria-label="Сбросить маршрут">✕</button>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <b id="sheet-title">Заявки</b>
+    <button class="sheet-close" id="sheet-close" aria-label="Закрыть">✕</button>
+  </div>
+  <div class="sheet-list" id="sheet-list"></div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+(() => {
+  const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
+  const STYLES = {
+    dark:  'https://tiles.openfreemap.org/styles/dark',
+    light: 'https://tiles.openfreemap.org/styles/liberty'
+  };
+
+  // Режим: logist (только маршрут) | driver (маршрут + заявки).
+  const params = new URLSearchParams(location.search);
+  const role = params.get('mode') === 'driver' ? 'driver' : 'logist';
+
+  // Словарь городов: мгновенные координаты без сети.
+  const cities = {
+    'москва': [37.6173, 55.7558],
+    'санкт-петербург': [30.3141, 59.9386], 'спб': [30.3141, 59.9386],
+    'казань': [49.1064, 55.7961],
+    'нижний новгород': [44.0021, 56.3269], 'нижний': [44.0021, 56.3269],
+    'самара': [50.1002, 53.1959],
+    'уфа': [55.9587, 54.7351],
+    'екатеринбург': [60.6057, 56.8389],
+    'новосибирск': [82.935, 55.008],
+    'челябинск': [61.4368, 55.1644],
+    'омск': [73.369, 54.989],
+    'краснодар': [38.9753, 45.0355],
+    'ростов-на-дону': [39.7015, 47.2357], 'ростов': [39.7015, 47.2357],
+    'воронеж': [39.1843, 51.672],
+    'волгоград': [44.513, 48.708],
+    'саратов': [46.0343, 51.5336],
+    'тюмень': [65.5343, 57.153],
+    'пермь': [56.2502, 58.0105],
+    'ярославль': [39.8737, 57.6266],
+    'тула': [37.617, 54.193],
+    'рязань': [39.742, 54.629],
+    'пенза': [45.018, 53.195],
+    'ульяновск': [48.6949, 54.3282],
+    'иваново': [40.9739, 57.0008],
+    'тверь': [35.917, 56.858],
+    'калуга': [36.261, 54.5137],
+    'брянск': [34.363, 53.243],
+    'белгород': [36.588, 50.597],
+    'курск': [36.193, 51.73],
+    'липецк': [39.594, 52.6101],
+    'тамбов': [41.4522, 52.7212],
+    'орел': [36.0615, 52.9685],
+    'киров': [49.6603, 58.6035],
+    'набережные челны': [52.396, 55.743],
+    'ижевск': [53.204, 56.852],
+    'красноярск': [92.8689, 56.0184],
+    'иркутск': [104.256, 52.3316],
+    'владивосток': [131.886, 43.1155],
+    'хабаровск': [135.159, 48.4406],
+    'сочи': [39.720, 43.585],
+    'ставрополь': [41.973, 45.0448],
+    'мурманск': [33.082, 68.9585],
+    'архангельск': [40.547, 64.5393],
+    'великий новгород': [31.272, 58.5215],
+    'петрозаводск': [34.359, 61.7849],
+    'псков': [28.3318, 57.8194],
+    'смоленск': [32.045, 54.783],
+    'астрахань': [48.0408, 46.3479],
+    'майкоп': [40.0397, 44.6072],
+    'грозный': [45.6985, 43.3172],
+    'севастополь': [33.5223, 44.6054],
+    'симферополь': [34.1021, 44.9521],
+    'калининград': [20.4522, 54.7104],
+    'чебоксары': [47.2516, 56.1437],
+    'саранск': [45.0233, 54.1867],
+    'йошкар-ола': [47.8909, 56.6373],
+    'владимир': [40.407, 56.129],
+    'подольск': [37.544, 55.431],
+    'домодедово': [37.7276, 55.4404],
+  };
+
+  // Демо-заявки для вкладки «Заявки» (только у водителя).
+  const demo = [
+    { city: 'Санкт-Петербург', ll: [30.3141, 59.9386], loads: [
+      { route: 'СПб → Москва', price: '85 000 ₽', meta: 'Тент · 20 т · сегодня', hot: false },
+      { route: 'СПб → Петрозаводск', price: '32 000 ₽', meta: 'Реф · 12 т · срочно', hot: true },
+      { route: 'СПб → Псков', price: '24 000 ₽', meta: 'Газель · 1,5 т · завтра', hot: false },
+    ]},
+    { city: 'Москва', ll: [37.6173, 55.7558], loads: [
+      { route: 'Москва → Казань', price: '95 000 ₽', meta: 'Тент · 20 т · сегодня', hot: true },
+      { route: 'Москва → Нижний', price: '54 000 ₽', meta: 'Тент · 15 т · завтра', hot: false },
+    ]},
+    { city: 'Воронеж', ll: [39.1843, 51.672], loads: [
+      { route: 'Воронеж → Ростов', price: '48 000 ₽', meta: 'Тент · 18 т · срочно', hot: true },
+      { route: 'Воронеж → Тамбов', price: '21 000 ₽', meta: 'Борт · 10 т · завтра', hot: false },
+    ]},
+    { city: 'Казань', ll: [49.1064, 55.7961], loads: [
+      { route: 'Казань → Уфа', price: '62 000 ₽', meta: 'Тент · 20 т · сегодня', hot: false },
+    ]},
+    { city: 'Самара', ll: [50.1002, 53.1959], loads: [
+      { route: 'Самара → Екатеринбург', price: '58 000 ₽', meta: 'Реф · 16 т · срочно', hot: true },
+    ]},
+  ];
+
+  const el = {
+    loading: document.getElementById('loading'),
+    seg: document.getElementById('seg'),
+    tabRoute: document.getElementById('tab-route'),
+    tabLoads: document.getElementById('tab-loads'),
+    theme: document.getElementById('btn-theme'),
+    locate: document.getElementById('btn-locate'),
+    status: document.getElementById('status'),
+    routeInfo: document.getElementById('route-info'),
+    distance: document.getElementById('route-distance'),
+    time: document.getElementById('route-time'),
+    reset: document.getElementById('btn-reset'),
+    sheet: document.getElementById('sheet'),
+    sheetTitle: document.getElementById('sheet-title'),
+    sheetList: document.getElementById('sheet-list'),
+    sheetClose: document.getElementById('sheet-close'),
+  };
+
+  if (!window.maplibregl) {
+    el.loading.textContent = 'Не удалось загрузить карту. Проверьте интернет.';
+    return;
+  }
+
+  let map, theme = 'dark', tab = 'route';
+  let step = 0;
+  const pins = [null, null], points = [null, null];
+  const loadMarkers = [];
+  let lastRoute = null, routeReq = 0, statusTimer, userDot = null;
+
+  function showStatus(text, sticky) {
+    el.status.textContent = text;
+    el.status.classList.add('visible');
+    clearTimeout(statusTimer);
+    if (!sticky) statusTimer = setTimeout(() => el.status.classList.remove('visible'), 2800);
+  }
+  function hideStatus() { el.status.classList.remove('visible'); clearTimeout(statusTimer); }
+
+  const emptyRoute = () => ({ type: 'FeatureCollection', features: [] });
+
+  function routeColors() {
+    return theme === 'dark'
+      ? { line: '#c6ff00', glow: '#c6ff00', outline: '#0e120c' }   // лаймовый свет в тёмной теме
+      : { line: '#2f7df6', glow: '#2f7df6', outline: '#ffffff' };
+  }
+
+  // Слои поверх стиля: русские подписи + светящийся маршрут.
+  function addOverlays() {
+    for (const layer of (map.getStyle().layers || [])) {
+      if (layer.type !== 'symbol') continue;
+      if (!map.getLayoutProperty(layer.id, 'text-field')) continue;
+      try {
+        map.setLayoutProperty(layer.id, 'text-field',
+          ['coalesce', ['get', 'name:ru'], ['get', 'name_ru'], ['get', 'name'], '']);
+      } catch (e) {}
+    }
+
+    if (!map.getSource('route')) {
+      map.addSource('route', { type: 'geojson', data: lastRoute || emptyRoute() });
+    }
+
+    const c = routeColors();
+    // Свечение под линией (в светлой теме почти невидимо).
+    map.addLayer({
+      id: 'route-glow', type: 'line', source: 'route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.glow, 'line-width': 14, 'line-blur': 12,
+               'line-opacity': theme === 'dark' ? 0.4 : 0.12 }
+    });
+    map.addLayer({
+      id: 'route-outline', type: 'line', source: 'route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.outline, 'line-width': 8, 'line-opacity': 0.6 }
+    });
+    map.addLayer({
+      id: 'route-line', type: 'line', source: 'route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.line, 'line-width': 5 }
+    });
+  }
+
+  function removePins() {
+    pins.forEach((p, i) => { if (p) p.remove(); pins[i] = null; });
+    points[0] = points[1] = null;
+  }
+  function removeLoads() {
+    loadMarkers.forEach(m => m.remove());
+    loadMarkers.length = 0;
+  }
+
+  function clearRoute() {
+    lastRoute = null;
+    if (map.getSource('route')) map.getSource('route').setData(emptyRoute());
+    el.routeInfo.classList.remove('visible');
+    removePins();
+    step = 0;
+    showStatus('Нажмите на карту: точка А (погрузка)', true);
+  }
+
+  function placePin(index, lngLat, silent) {
+    points[index] = [lngLat.lng, lngLat.lat];
+    if (pins[index]) pins[index].remove();
+    const node = document.createElement('div');
+    node.className = 'pin ' + (index === 0 ? 'pin-a' : 'pin-b');
+    node.textContent = index === 0 ? 'А' : 'Б';
+    const pin = new maplibregl.Marker({ element: node, draggable: true })
+      .setLngLat(points[index]).addTo(map);
+    pin.on('dragend', () => {
+      const p = pin.getLngLat();
+      points[index] = [p.lng, p.lat];
+      fetchRoute();
+    });
+    pins[index] = pin;
+    if (!silent) step = index === 0 ? 1 : 2;
+  }
+
+  // Геокодирование: словарь → Photon (резерв).
+  function cityKey(text) {
+    return String(text || '').split(',')[0].trim().toLowerCase();
+  }
+  async function geocode(text) {
+    const key = cityKey(text);
+    if (cities[key]) return cities[key];
+    try {
+      const r = await fetch(
+        'https://photon.komoot.io/api/?limit=1&lang=ru&q=' +
+        encodeURIComponent(key));
+      if (!r.ok) return null;
+      const d = await r.json();
+      const f = d.features && d.features[0];
+      return f ? f.geometry.coordinates : null;
+    } catch (e) { return null; }
+  }
+
+  async function fetchRoute() {
+    if (!points.every(Boolean)) return;
+    const req = ++routeReq;
+    el.routeInfo.classList.add('visible');
+    el.distance.textContent = '…';
+    el.time.textContent = '…';
+    // Демо-сервер OSRM иногда не отвечает с первого раза — пробуем дважды.
+    let data = null;
+    for (let i = 0; i < 2 && !data; i++) {
+      try {
+        const res = await fetch(OSRM +
+          points.map(p => p.join(',')).join(';') +
+          '?overview=full&geometries=geojson', { signal: AbortSignal.timeout(8000) });
+        if (res.ok) data = await res.json();
+      } catch (e) {}
+      if (!data) await new Promise(r => setTimeout(r, 1200));
+    }
+    if (req !== routeReq) return;
+    const rt = data && data.routes && data.routes[0];
+    if (!rt) {
+      el.distance.textContent = '—';
+      el.time.textContent = 'нет связи';
+      return;
+    }
+    lastRoute = { type: 'Feature', properties: {}, geometry: rt.geometry };
+    map.getSource('route').setData(lastRoute);
+
+    const km = Math.round(rt.distance / 1000);
+    const min = Math.round(rt.duration / 60);
+    el.distance.textContent = km + ' км';
+    el.time.textContent = min >= 60
+      ? Math.floor(min / 60) + ' ч ' + (min % 60) + ' мин'
+      : min + ' мин';
+
+    const b = rt.geometry.reduce(
+      (bb, c) => bb.extend(c), new maplibregl.LngLatBounds());
+    map.fitBounds(b, {
+      padding: { top: 56, bottom: 64, left: 16, right: 52 },
+      duration: 450, maxZoom: 11
+    });
+  }
+
+  function setTab(next) {
+    if (next === tab || role !== 'driver') return;
+    tab = next;
+    el.tabRoute.classList.toggle('active', next === 'route');
+    el.tabLoads.classList.toggle('active', next === 'loads');
+    hideStatus();
+    el.sheet.classList.remove('visible');
+    if (next === 'loads') {
+      removePins();
+      if (map.getSource('route')) map.getSource('route').setData(emptyRoute());
+      el.routeInfo.classList.remove('visible');
+      for (const city of demo) {
+        const hot = city.loads.some(l => l.hot);
+        const node = document.createElement('div');
+        node.className = 'city-count' + (hot ? ' hot' : '');
+        node.textContent = city.loads.length;
+        node.title = city.city;
+        const m = new maplibregl.Marker({ element: node })
+          .setLngLat(city.ll).addTo(map);
+        node.addEventListener('click', () => openSheet(city));
+        loadMarkers.push(m);
+      }
+      map.fitBounds([[28, 43], [61, 61]], { padding: 20, duration: 500, maxZoom: 5.5 });
+    } else {
+      removeLoads();
+      clearRoute();
+    }
+  }
+
+  function openSheet(city) {
+    el.sheetTitle.textContent = city.city + ' · заявок: ' + city.loads.length;
+    el.sheetList.innerHTML = city.loads.map(l =>
+      '<div class="load-row">' +
+        '<div><div class="load-route">' + l.route + '</div>' +
+        '<div class="load-meta">' + l.meta + '</div></div>' +
+        '<div class="load-price' + (l.hot ? ' hot' : '') + '">' +
+        (l.hot ? '🔥 ' : '') + l.price + '</div>' +
+      '</div>').join('');
+    el.sheet.classList.add('visible');
+  }
+
+  el.sheetClose.addEventListener('click', () => el.sheet.classList.remove('visible'));
+  el.tabRoute.addEventListener('click', () => setTab('route'));
+  el.tabLoads.addEventListener('click', () => setTab('loads'));
+  el.reset.addEventListener('click', clearRoute);
+
+  el.theme.addEventListener('click', () => {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    el.theme.textContent = theme === 'dark' ? '☀' : '🌙';
+    map.setStyle(STYLES[theme]);
+  });
+
+  el.locate.addEventListener('click', () => {
+    if (!window.isSecureContext) {
+      showStatus('Геолокация заработает после подключения HTTPS', true);
+      setTimeout(hideStatus, 3200);
+      return;
+    }
+    showStatus('Определяем местоположение…', true);
+    navigator.geolocation.getCurrentPosition(pos => {
+      hideStatus();
+      const ll = [pos.coords.longitude, pos.coords.latitude];
+      if (!userDot) userDot = new maplibregl.Marker({ color: '#3b82f6' }).setLngLat(ll).addTo(map);
+      else userDot.setLngLat(ll);
+      map.jumpTo({ center: ll, zoom: 11 });
+    }, () => showStatus('Нет доступа к геолокации'), { timeout: 10000 });
+  });
+
+  // === СВЯЗЬ С ПОЛЯМИ ФОРМЫ ===
+  // React присылает города из «Откуда/Куда» — строим маршрут.
+  let geoReq = 0;
+  window.addEventListener('message', async e => {
+    const d = e.data;
+    if (!d || d.type !== 'gp-route-points') return;
+    const req = ++geoReq;
+    if (tab === 'loads') setTab('route');
+
+    const fromCity = cityKey(d.from);
+    const toCity = cityKey(d.to);
+    if (!fromCity && !toCity) {
+      if (role === 'logist') { clearRoute(); }
+      return;
+    }
+
+    const [a, b] = await Promise.all([
+      fromCity ? geocode(fromCity) : Promise.resolve(null),
+      toCity ? geocode(toCity) : Promise.resolve(null),
+    ]);
+    if (req !== geoReq) return;
+
+    removePins();
+    if (a) placePin(0, { lng: a[0], lat: a[1] }, true);
+    if (b) placePin(1, { lng: b[0], lat: b[1] }, true);
+
+    if (points.every(Boolean)) {
+      hideStatus();
+      step = 2;
+      fetchRoute();
+    } else if (points[0]) {
+      step = 1;
+      map.jumpTo({ center: points[0], zoom: 8 });
+      showStatus('Укажите пункт выгрузки в поле «Куда»', true);
+    } else {
+      step = 0;
+      if (role === 'logist') showStatus('Укажите города в полях маршрута', true);
+    }
+  });
+
+  map = new maplibregl.Map({
+    container: 'map',
+    style: STYLES.dark,
+    center: [44, 55.5],
+    zoom: 4,
+    cooperativeGestures: true,
+    fadeDuration: 0,
+    refreshExpiredTiles: false,
+    attributionControl: { compact: true }
+  });
+
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
+  if (role === 'driver') el.seg.classList.add('visible');
+
+  map.on('style.load', () => {
+    addOverlays();
+    el.loading.style.display = 'none';
+    // Сообщаем React, что карта готова принимать города.
+    window.parent.postMessage({ type: 'gp-map-ready' }, '*');
+  });
+
+  map.on('click', e => {
+    if (tab !== 'route' || step >= 2) return;
+    if (step === 0) {
+      placePin(0, e.lngLat);
+      showStatus('Нажмите на карту: точка Б (выгрузка)', true);
+    } else if (step === 1) {
+      placePin(1, e.lngLat);
+      hideStatus();
+      fetchRoute();
+    }
+  });
+})();
+</script>
+</body>
+</html>
