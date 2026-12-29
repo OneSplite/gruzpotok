@@ -486,6 +486,16 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
     }
   }, [inboxOpen])
 
+  useEffect(() => {
+    function openFromMap(event: MessageEvent) {
+      if (event.data?.type !== 'gp-open-shipment') return
+      const shipment = shipments.find(item => item.id === event.data.id)
+      if (shipment) openShipment(shipment)
+    }
+    window.addEventListener('message', openFromMap)
+    return () => window.removeEventListener('message', openFromMap)
+  }, [shipments])
+
   function changeRole(next: Role) {
     if (role === next) return
     const url = new URL(window.location.href)
@@ -947,7 +957,7 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
                       placeholder="Город или село" value={to} recent={recentDriverSettlements} onChange={value => updateRoutePoint('to', value)} />}>Куда</Label>
                   </div>
                   {/* GP_INLINE_MAP: карта водителя */}
-                  <RouteMap role="driver" from={from.text} to={to.text} />
+                  <RouteMap role="driver" from={from.text} to={to.text} shipments={shipments.filter(s => !s.demo && validPickup(s.date))} />
                   {routeError && <p className="field-error" role="alert">{routeError}</p>}
                 </fieldset>
                 <button className="primary-button" type="submit"><Bell size={18} /> Включить уведомления <ArrowRight className="button-arrow" size={18} /></button>
