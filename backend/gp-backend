@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+cd "$(dirname "$(readlink -f "$0")")"
+
+unset GP_ADMIN_PASSWORD GP_APP_PASSWORD
+
+exec docker compose \
+  --project-name gruzpotok12 \
+  --env-file /root/gruzpotok-runtime/update12.env \
+  -f compose.yaml \
+  "$@"

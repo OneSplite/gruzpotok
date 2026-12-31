@@ -1,0 +1,105 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+
+    mem_limit: 256m
+    cpus: 0.60
+
+    environment:
+      POSTGRES_DB: gruzpotok
+      POSTGRES_USER: gp_admin
+      POSTGRES_PASSWORD: ${GP_ADMIN_PASSWORD:?Missing admin password}
+
+    command:
+      - postgres
+      - -c
+      - shared_buffers=48MB
+      - -c
+      - max_connections=25
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=24MB
+
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+    networks:
+      - private
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U gp_admin -d gruzpotok
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 15s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    mem_limit: 192m
+    cpus: 0.50
+
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=112
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: gruzpotok
+      PGUSER: gp_app
+      PGPASSWORD: ${GP_APP_PASSWORD:?Missing application password}
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - private
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:size=16m
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 10s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+networks:
+  private:
+    internal: true
+
+volumes:
+  pgdata:

@@ -1,0 +1,123 @@
+{
+  "project": "ГрузПоток 2.0",
+  "conversation": "Logistic 2.0",
+  "checkpoint": "MEGA 12.3",
+  "next": "MEGA 13",
+  "checkpointDate": "2026-12-31",
+  "repository": "OneSplite/gruzpotok",
+  "branch": "main",
+  "language": "ru",
+  "environment": {
+    "productionPort": 8091,
+    "testPort": 8092,
+    "protectedPorts": [8080, 8091],
+    "protectedProject": "Cyber Pars",
+    "cpuCores": 2,
+    "ramGiB": 1.8,
+    "swap": false,
+    "nodeOnHost": false,
+    "docker": true
+  },
+  "frontend": {
+    "react": "19",
+    "typescript": true,
+    "vite": "6",
+    "tailwind": "4",
+    "map": "MapLibre",
+    "tiles": "OpenFreeMap/OpenStreetMap",
+    "routing": "OSRM",
+    "storage": "localStorage/sessionStorage",
+    "serverConnected": false,
+    "preserveExistingDesign": true,
+    "googleMaps": false
+  },
+  "backend": {
+    "directory": "backend",
+    "runtime": "Node.js 24.24.0",
+    "framework": "Fastify 5.12.10",
+    "pg": "8.23.1",
+    "composeProject": "gruzpotok12",
+    "apiService": "api",
+    "databaseService": "db",
+    "apiInternalPort": 3000,
+    "publishedApiPort": false,
+    "implementedEndpoints": [
+      "GET /api/health"
+    ],
+    "serverAuthentication": false,
+    "businessHttpApi": false,
+    "websocket": false
+  },
+  "database": {
+    "engine": "PostgreSQL 17.12",
+    "name": "gruzpotok",
+    "volume": "gruzpotok12_pgdata",
+    "network": "gruzpotok12_private",
+    "internalPort": 5432,
+    "publishedPort": false,
+    "publicTableCount": 24,
+    "migrationVersion": 4,
+    "migrations": [
+      "001_accounts",
+      "002_shipments",
+      "003_assignments",
+      "004_platform_core"
+    ],
+    "functions": [
+      "gp_updated_at",
+      "gp_shipment_created_event",
+      "gp_accept_shipment",
+      "gp_assignment_created",
+      "gp_event_audit",
+      "gp_trip_action",
+      "gp_send_message",
+      "gp_tracking"
+    ]
+  },
+  "databaseFeatures": {
+    "users": true,
+    "roles": true,
+    "profiles": true,
+    "vehicles": true,
+    "shipments": true,
+    "shipmentAcceptance": true,
+    "tripStart": true,
+    "tripFinish": true,
+    "tripRelease": true,
+    "shipmentCancellation": true,
+    "automaticConversation": true,
+    "messageStorage": true,
+    "approximateTracking": true,
+    "trackingConsent": true,
+    "disputeOpening": true,
+    "notifications": true,
+    "auditLog": true,
+    "messengerAccountSchema": true
+  },
+  "tests": {
+    "acceptanceSqlPassed": 11,
+    "platformSqlPassed": 18,
+    "testDataRolledBack": true,
+    "concurrentAcceptanceTest": false,
+    "businessHttpTests": false
+  },
+  "pending": [
+    "Server authentication",
+    "Server sessions",
+    "Authorization by authenticated user",
+    "Business HTTP API",
+    "Concurrent acceptance test",
+    "HTTP integration tests",
+    "Frontend integration",
+    "Active shipment screen",
+    "WebSocket chat",
+    "Read receipts",
+    "Browser geolocation",
+    "Approximate map marker",
+    "Dispute resolution",
+    "HTTPS",
+    "Telegram notifications",
+    "Automatic backups",
+    "Restore testing"
+  ]
+}
