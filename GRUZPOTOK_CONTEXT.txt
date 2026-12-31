@@ -1,0 +1,98 @@
+PROJECT: ГрузПоток
+CODENAME: Logistik 1
+TARGET: 2.0
+
+GITHUB: https://github.com/OneSplite/gruzpotok
+BRANCH: main
+
+PRODUCTION:
+Container: gruzpotok-inline-map
+Port: 8091
+
+TEST:
+Container: gruzpotok-test11-1798670592
+Port: 8092
+
+SOURCE:
+/root/gruzpotok-releases/update11.cxrNji/source
+
+BACKUP:
+/root/gruzpotok-backups/github-pre-sync-20261231-013050
+
+STACK:
+React 19
+TypeScript
+Vite 6
+Tailwind CSS 4
+MapLibre
+OpenFreeMap/OpenStreetMap
+OSRM
+Docker
+Nginx
+
+CURRENT ARCHITECTURE:
+Frontend React + iframe MapLibre.
+Current web data is stored in localStorage.
+Telegram bot exists in bot/.
+Server API, shared database, server chat and tracking are not implemented.
+
+CURRENT MAP:
+src/RouteMap.tsx
+public/gp-route-map/index.html
+src/route-map.css
+
+CURRENT UI:
+src/App.tsx
+src/BottomNav.tsx
+
+CURRENT FEATURES:
+- MapLibre map
+- OSRM routes
+- route points from form
+- intermediate route points partially supported
+- shipment markers
+- fullscreen map mode prepared
+- compact transparent bottom navigation
+- soft lime text/icon glow
+- driver and logistician interfaces
+
+REQUIRED FOR 2.0:
+1. Separate backend API.
+2. PostgreSQL.
+3. Server authentication and roles.
+4. Shipment/order statuses:
+   new -> accepted -> in_transit -> completed
+   dispute as separate status.
+5. Driver accepts shipment.
+6. Active order screen.
+7. Chat driver <-> logistician.
+8. Approximate driver location, not exact location.
+9. Logistician sees assigned driver status and last update time.
+10. Buttons:
+    map
+    shipment information
+    call logistician
+    chat
+    dispute
+    finish trip
+11. Telegram integration.
+12. Later WhatsApp/MAX integrations.
+13. HTTPS temporary domain must not affect Cyber Pars.
+14. Do not touch existing Cyber Pars domain, Nginx route or port 8080.
+15. Do not use Google Maps.
+16. Backup before every deployment.
+17. Build before restart.
+18. Never claim server authentication exists until implemented.
+
+IMPORTANT:
+The current localStorage data is not shared between users or devices.
+Real chat, order acceptance and tracking require backend API.
+Do not add fake synchronization.
+
+LAST REQUEST:
+Create fast migration context and configure gp-sync.
+
+COMMANDS:
+gp-sync show
+gp-sync push "description"
+gp-sync backup

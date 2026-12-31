@@ -13,6 +13,7 @@ import type { Shipment } from '../shared/freight.mjs'
 import { CLODEX_DATA_URL, submitClodexForm } from './lib/clodexData'
 import { SettlementAutocomplete } from './SettlementAutocomplete'
 import { RouteMap } from './RouteMap'
+import { BottomNav } from './BottomNav'
 import './route-map.css'
 import { twoGisSuggestionsEnabled, type SettlementInput } from './lib/settlements'
 import { calculateRouteDistance } from './lib/distance'
@@ -488,6 +489,8 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
 
   useEffect(() => {
     function openFromMap(event: MessageEvent) {
+      if(event.origin!==location.origin) return
+      if(event.source!==document.querySelector<HTMLIFrameElement>('.gp-route-map-frame')?.contentWindow) return
       if (event.data?.type !== 'gp-open-shipment') return
       const shipment = shipments.find(item => item.id === event.data.id)
       if (shipment) openShipment(shipment)
@@ -676,7 +679,14 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
 
   return (
     <>
-      <header className="topbar">
+      <BottomNav
+  role={role}
+  onChat={()=>setToast({
+    message:'Чат пока не подключён',
+    kind:'success'
+  })}
+/>
+<header className="topbar">
         <div className="shell topbar-inner">
           <Brand />
           <div className="topbar-actions">
@@ -779,7 +789,18 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
                     <Label id="cargo-to" error={errors.to} control={<SettlementAutocomplete id="cargo-to" icon={<MapPin size={16} />} allowAddress
                       placeholder="Город или село" value={form.to} invalid={Boolean(errors.to)} onChange={value => updateField('to', value)} />}>Пункт выгрузки</Label>
                     {/* GP_INLINE_MAP: карта логиста */}
-                    <RouteMap role="logistician" from={form.from.text} to={form.to.text} />
+                    <RouteMap role="logistician"
+  from={form.from.text}
+  to={form.to.text}
+  stops={form.stops}
+  onPick={(i,name) =>
+    updateField(i===0?'from':'to',{text:name})}
+  onReset={()=>{
+    updateField('from',{text:''})
+    updateField('to',{text:''})
+    updateField('stops','')
+  }}
+/>
                     <StyledSelect id="cargo-requiredVehicle" label="Вид транспорта" options={requestVehicleOptions}
                       multiple value={selectedVehicles} placeholder="Можно выбрать несколько" required error={errors.requiredVehicle}
                       onChange={values => {
@@ -957,7 +978,15 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
                       placeholder="Город или село" value={to} recent={recentDriverSettlements} onChange={value => updateRoutePoint('to', value)} />}>Куда</Label>
                   </div>
                   {/* GP_INLINE_MAP: карта водителя */}
-                  <RouteMap role="driver" from={from.text} to={to.text} shipments={shipments.filter(s => !s.demo && validPickup(s.date))} />
+                  <RouteMap role="driver"
+  from={from.text}
+  to={to.text}
+  onPick={(i,name)=>
+    updateRoutePoint(i===0?'from':'to',{text:name})}
+  onReset={()=>setRouteDraft({
+    from:{text:''},to:{text:''}
+  })}
+  shipments={shipments.filter(s => !s.demo && validPickup(s.date))} />
                   {routeError && <p className="field-error" role="alert">{routeError}</p>}
                 </fieldset>
                 <button className="primary-button" type="submit"><Bell size={18} /> Включить уведомления <ArrowRight className="button-arrow" size={18} /></button>

@@ -88,7 +88,39 @@
   .maplibregl-ctrl-top-right { top: 8px; right: 8px; }
   .maplibregl-ctrl-group { border-radius: 8px; box-shadow: 0 2px 10px #0006; }
   .maplibregl-ctrl-group button { width: 34px; height: 34px; }
-  .maplibregl-ctrl-attrib { font-size: 10px; }
+  .maplibregl-ctrl-attrib { font-size: 9px; background: transparent; opacity: .55; }.maplibregl-ctrl-attrib:hover { opacity: 1; }.maplibregl-ctrl-bottom-left { display: none; }
+  .maplibregl-ctrl-attrib {
+    font-size: 8px;
+    opacity: .35;
+    background: rgba(14,18,12,.35);
+  }
+  .maplibregl-ctrl-attrib:hover { opacity: .9; }
+
+.gp-via{
+ background:#c6ff00;
+ color:#101510;
+ border-color:#182000;
+}
+.maplibregl-canvas-container.maplibregl-interactive{
+ touch-action:none;
+}
+.mini-col button{
+ color:#c6ff00;
+ font:700 21px system-ui;
+}
+.status{
+ max-width:calc(100% - 100px);
+ white-space:normal;
+ text-align:center;
+ pointer-events:none;
+}
+@media(pointer:coarse){
+ .mini-col button,
+ .maplibregl-ctrl-group button{
+  width:42px;height:42px;
+ }
+ .mini-col{top:110px}
+}
 </style>
 </head>
 <body>
@@ -102,8 +134,7 @@
 </div>
 
 <div class="mini-col">
-  <button id="btn-theme" title="Сменить тему">☀</button>
-  <button id="btn-locate" title="Где я">📍</button>
+  <button id="btn-locate" title="Где я">◎</button>
 </div>
 
 <div class="status" id="status"></div>
@@ -200,7 +231,6 @@
     seg: document.getElementById('seg'),
     tabRoute: document.getElementById('tab-route'),
     tabLoads: document.getElementById('tab-loads'),
-    theme: document.getElementById('btn-theme'),
     locate: document.getElementById('btn-locate'),
     status: document.getElementById('status'),
     routeInfo: document.getElementById('route-info'),
@@ -266,8 +296,8 @@
     map.addLayer({
       id: 'route-glow', type: 'line', source: 'route',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': c.glow, 'line-width': 14, 'line-blur': 12,
-               'line-opacity': theme === 'dark' ? 0.4 : 0.12 }
+      paint: { 'line-color': c.glow, 'line-width': 19, 'line-blur': 11,
+               'line-opacity': theme === 'dark' ? 0.65 : 0.12 }
     });
     map.addLayer({
       id: 'route-outline', type: 'line', source: 'route',
@@ -281,6 +311,64 @@
     });
   }
 
+
+  const picked = [null,null];
+  const reverseSeq = [0,0];
+  let viaPoints = [];
+  let viaMarkers = [];
+  let formValues = ['',''];
+  let lastStops = '';
+
+  function removeVia() {
+    viaMarkers.forEach(m=>m.remove());
+    viaMarkers=[];
+  }
+
+  async function notifyForm(index) {
+    const p = points[index];
+    if(!p) return;
+    const seq=++reverseSeq[index];
+    let name='';
+
+    try {
+      const url='https://photon.komoot.io/reverse?lon='
+        +p[0]+'&lat='+p[1]+'&lang=ru';
+      const res=await fetch(url,{
+        signal:AbortSignal.timeout(6000)
+      });
+      const f=(await res.json()).features?.[0]?.properties;
+      name=f?.city||f?.town||f?.village||
+           f?.locality||f?.name||'';
+    } catch {}
+
+    if(seq!==reverseSeq[index] || points[index]!==p) return;
+
+    if(!name){
+      showStatus('Уточните название города вручную');
+      return;
+    }
+
+    picked[index]={name,ll:p};
+    formValues[index]=name;
+
+    window.parent.postMessage({
+      type:'gp-point-picked',index,name
+    },location.origin);
+  }
+
+  function drawVia(){
+    removeVia();
+    viaPoints.forEach((p,i)=>{
+      const n=document.createElement('div');
+      n.className='pin gp-via';
+      n.textContent=String(i+1);
+      viaMarkers.push(
+        new maplibregl.Marker({element:n})
+          .setLngLat(p).addTo(map)
+      );
+    });
+  }
+
   function removePins() {
     pins.forEach((p, i) => { if (p) p.remove(); pins[i] = null; });
     points[0] = points[1] = null;
@@ -291,6 +379,15 @@
   }
 
   function clearRoute() {
+    ++routeReq;
+    ++geoReq;
+    reverseSeq[0]++;
+    reverseSeq[1]++;
+    removeVia();
+    viaPoints=[];
+    picked.fill(null);
+    formValues=['',''];
+    lastStops='';
     lastRoute = null;
     if (map.getSource('route')) map.getSource('route').setData(emptyRoute());
     el.routeInfo.classList.remove('visible');
@@ -310,10 +407,14 @@
     pin.on('dragend', () => {
       const p = pin.getLngLat();
       points[index] = [p.lng, p.lat];
+      notifyForm(index);
       fetchRoute();
     });
     pins[index] = pin;
-    if (!silent) step = index === 0 ? 1 : 2;
+    if (!silent) {
+      step = points.every(Boolean) ? 2 : points[0] ? 1 : 0;
+      notifyForm(index);
+    }
   }
 
   function cityKey(text) {
@@ -343,7 +444,7 @@
     for (let i = 0; i < 2 && !data; i++) {
       try {
         const res = await fetch(OSRM +
-          points.map(p => p.join(',')).join(';') +
+          [points[0],...viaPoints,points[1]].map(p=>p.join(',')).join(';') +
           '?overview=full&geometries=geojson', { signal: AbortSignal.timeout(8000) });
         if (res.ok) data = await res.json();
       } catch (e) {}
@@ -351,13 +452,14 @@
     }
     if (req !== routeReq) return;
     const rt = data && data.routes && data.routes[0];
-    if (!rt) {
+    if (!rt || !Array.isArray(rt.geometry?.coordinates)
+       || rt.geometry.coordinates.length<2) {
       el.distance.textContent = '—';
       el.time.textContent = 'нет связи';
       return;
     }
     lastRoute = { type: 'Feature', properties: {}, geometry: rt.geometry };
-    map.getSource('route').setData(lastRoute);
+    map.getSource('route')?.setData(lastRoute);
 
     const km = Math.round(rt.distance / 1000);
     const min = Math.round(rt.duration / 60);
@@ -366,7 +468,7 @@
       ? Math.floor(min / 60) + ' ч ' + (min % 60) + ' мин'
       : min + ' мин';
 
-    const b = rt.geometry.reduce(
+    const b = rt.geometry.coordinates.reduce(
       (bb, c) => bb.extend(c), new maplibregl.LngLatBounds());
     map.fitBounds(b, {
       padding: { top: 56, bottom: 64, left: 16, right: 52 },
@@ -447,7 +549,7 @@
         const item = group.loads[Number(row.dataset.i)];
         if (item.id != null) {
           window.parent.postMessage(
-            { type: 'gp-open-shipment', id: item.id }, '*');
+            { type: 'gp-open-shipment', id: item.id }, location.origin);
         }
       });
     });
@@ -462,6 +564,9 @@
     hideStatus();
     el.sheet.classList.remove('visible');
     if (next === 'loads') {
+      ++routeReq;
+      ++geoReq;
+      removeVia();
       removePins();
       if (map.getSource('route')) map.getSource('route').setData(emptyRoute());
       el.routeInfo.classList.remove('visible');
@@ -470,18 +575,20 @@
     } else {
       removeLoads();
       clearRoute();
+      window.parent.postMessage({
+        type:'gp-map-ready'
+      },location.origin);
     }
   }
 
   el.sheetClose.addEventListener('click', () => el.sheet.classList.remove('visible'));
   el.tabRoute.addEventListener('click', () => setTab('route'));
   el.tabLoads.addEventListener('click', () => setTab('loads'));
-  el.reset.addEventListener('click', clearRoute);
-
-  el.theme.addEventListener('click', () => {
-    theme = theme === 'dark' ? 'light' : 'dark';
-    el.theme.textContent = theme === 'dark' ? '☀' : '🌙';
-    map.setStyle(STYLES[theme]);
+  el.reset.addEventListener('click', ()=>{
+    clearRoute();
+    window.parent.postMessage({
+      type:'gp-reset'
+    },location.origin);
   });
 
   el.locate.addEventListener('click', () => {
@@ -503,6 +610,8 @@
   // === Связь с React ===
   let geoReq = 0;
   window.addEventListener('message', async e => {
+    if(e.origin!==location.origin ||
+       e.source!==window.parent) return;
     const d = e.data;
     if (!d) return;
 
@@ -514,46 +623,82 @@
     }
 
     if (d.type !== 'gp-route-points') return;
-    const req = ++geoReq;
-    if (tab === 'loads') setTab('route');
 
-    const fromCity = cityKey(d.from);
-    const toCity = cityKey(d.to);
-    if (!fromCity && !toCity) {
-      if (role === 'logist') clearRoute();
+    const names=[
+      String(d.from||'').trim(),
+      String(d.to||'').trim()
+    ];
+    const stops=String(d.stops||'').trim();
+
+    if(tab==='loads') return;
+
+    if(names[0]===formValues[0] &&
+       names[1]===formValues[1] &&
+       stops===lastStops &&
+       points.every(Boolean)) return;
+
+    const req=++geoReq;
+    ++routeReq;
+
+    const citiesVia=stops.split(',')
+      .map(s=>s.trim()).filter(Boolean);
+
+    const resolvePoint=async(i)=>{
+      if(!names[i]) return null;
+      if(picked[i]?.name===names[i])
+        return picked[i].ll;
+      return geocode(names[i]);
+    };
+
+    const [a,b,via]=await Promise.all([
+      resolvePoint(0),
+      resolvePoint(1),
+      Promise.all(citiesVia.map(geocode))
+    ]);
+
+    if(req!==geoReq || tab!=='route') return;
+
+    formValues=names;
+    lastStops=stops;
+    lastRoute=null;
+
+    map.getSource('route')?.setData(emptyRoute());
+    el.routeInfo.classList.remove('visible');
+
+    removePins();
+    removeVia();
+
+    if(a) placePin(0,{lng:a[0],lat:a[1]},true);
+    if(b) placePin(1,{lng:b[0],lat:b[1]},true);
+
+    viaPoints=via.filter(Boolean);
+    drawVia();
+
+    step=a&&b?2:a?1:0;
+
+    if(viaPoints.length!==citiesVia.length){
+      showStatus('Проверьте промежуточные города',true);
+      lastStops=null;
       return;
     }
 
-    const [a, b] = await Promise.all([
-      fromCity ? geocode(fromCity) : Promise.resolve(null),
-      toCity ? geocode(toCity) : Promise.resolve(null),
-    ]);
-    if (req !== geoReq) return;
-
-    removePins();
-    if (a) placePin(0, { lng: a[0], lat: a[1] }, true);
-    if (b) placePin(1, { lng: b[0], lat: b[1] }, true);
-
-    if (points.every(Boolean)) {
+    if(a&&b){
       hideStatus();
-      step = 2;
       fetchRoute();
-    } else if (points[0]) {
-      step = 1;
-      map.jumpTo({ center: points[0], zoom: 8 });
-      showStatus('Укажите пункт выгрузки в поле «Куда»', true);
-    } else {
-      step = 0;
-      if (role === 'logist') showStatus('Укажите города в полях маршрута', true);
+    }else{
+      showStatus(a?'Выберите точку Б':'Выберите точку А');
     }
   });
 
   map = new maplibregl.Map({
     container: 'map',
+    cooperativeGestures:false,
+    dragPan:true,
+    touchZoomRotate:true,
+    doubleClickZoom:true,
     style: STYLES.dark,
     center: [44, 55.5],
     zoom: 4,
-    cooperativeGestures: true,
     fadeDuration: 0,
     refreshExpiredTiles: false,
     attributionControl: { compact: true }
@@ -566,7 +711,7 @@
   map.on('style.load', () => {
     addOverlays();
     el.loading.style.display = 'none';
-    window.parent.postMessage({ type: 'gp-map-ready' }, '*');
+    window.parent.postMessage({ type: 'gp-map-ready' }, location.origin);
   });
 
   map.on('click', e => {

@@ -1,35 +1,46 @@
 import { useEffect, useRef } from 'react'
 
-export function RouteMap({ role, from, to, shipments = [] }: {
+export function RouteMap({ role, from, to, shipments = [], onPick, stops = '', onReset }: {
   role: 'logistician' | 'driver'
   from: string
   to: string
   shipments?: readonly unknown[]
+  stops?: string
+  onReset?: () => void
+  onPick?: (index: 0 | 1, name: string) => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
 
   function sendPoints() {
     frame.current?.contentWindow?.postMessage(
-      { type: 'gp-route-points', from, to }, '*')
+      { type: 'gp-route-points', from, to, stops }, window.location.origin)
   }
-
   function sendShipments() {
     frame.current?.contentWindow?.postMessage(
-      { type: 'gp-shipments', shipments }, '*')
+      { type: 'gp-shipments', shipments }, window.location.origin)
   }
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
-      if (event.data?.type === 'gp-map-ready') { sendPoints(); sendShipments() }
+      if(event.origin!==window.location.origin) return
+      if(event.source!==frame.current?.contentWindow) return
+      const d = event.data
+      if(d?.type==='gp-reset') onReset?.()
+      if (d?.type === 'gp-map-ready') { sendPoints(); sendShipments() }
+      if(d?.type==='gp-point-picked' &&
+        (d.index===0 || d.index===1) &&
+        typeof d.name==='string' && d.name.trim()){
+        onPick?.(d.index,d.name.trim())
+      }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [from, to, shipments])
+  }, [from, to, stops, shipments, onPick, onReset])
 
   useEffect(() => {
-    const t = window.setTimeout(sendPoints, 350)
+    const t = window.setTimeout(sendPoints, 450)
     return () => window.clearTimeout(t)
-  }, [from, to])
+  }, [from, to, stops])
 
   useEffect(() => {
     const t = window.setTimeout(sendShipments, 350)
@@ -46,8 +57,8 @@ export function RouteMap({ role, from, to, shipments = [] }: {
         title="Интерактивная карта маршрута"
       />
       <p className="gp-route-map-caption">
-        Точки берутся из полей маршрута, маркеры можно двигать.
-        Расстояние и время — расчётные, по дорогам.
+        Коснитесь карты или переместите маркер.
+        Поставьте точку на карте — адрес подставится в поле.
       </p>
     </section>
   )
