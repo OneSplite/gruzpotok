@@ -1,3 +1,17 @@
+
+## Актуализация MEGA 14
+
+Публичный HTTPS frontend: gruzpotok13-https.
+API: gruzpotok13-https-api.
+PostgreSQL: gruzpotok12-db-1.
+Тестовая площадка: порт 8092.
+Секреты и сертификаты отдельно от Git.
+Перед обновлением проверить текущие Docker mounts.
+Не использовать старый Compose без проверки Origin.
+См. docs/LOGISTIC_4_HANDOVER.md.
+
+---
+
 # Deployment rules
 
 ## Protected services

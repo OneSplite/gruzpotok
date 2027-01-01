@@ -1,3 +1,31 @@
+# ГрузПоток — актуальная точка входа
+
+Текущая версия: MEGA 14.4.
+
+Следующий чат: Logistic 4.0.
+
+Сначала прочитать:
+
+1. docs/LOGISTIC_4_HANDOVER.md
+2. PROJECT_STATE.json
+3. docs/NEXT_TASK.md
+4. docs/ARCHITECTURE.md
+5. docs/DATABASE.md
+6. docs/DEPLOYMENT.md
+7. CHANGELOG.md
+
+Документ LOGISTIC_4_HANDOVER имеет приоритет
+над устаревшими сведениями MEGA 12.
+
+Приложение уже имеет настоящий Backend API,
+регистрацию, серверные сессии, заказы и переписку.
+
+Не начинать разработку заново.
+
+---
+
+## История предыдущей контрольной точки
+
 # ГрузПоток 2.0 — START HERE
 
 ## Instructions for the next AI development session

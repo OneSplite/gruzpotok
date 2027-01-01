@@ -1,3 +1,14 @@
+
+## Актуализация MEGA 14.4
+
+Frontend использует /api через отдельный HTTPS Nginx.
+Backend Fastify выполняет бизнес-операции PostgreSQL.
+Реализованы регистрация, сессии, грузы, назначения,
+рейсы, чат и уведомления.
+Изучить также docs/LOGISTIC_4_HANDOVER.md.
+
+---
+
 # Architecture — MEGA 12.3
 
 ## Frontend

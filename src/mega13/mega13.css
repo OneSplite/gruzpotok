@@ -1,0 +1,481 @@
+.gp13-auth {
+  min-height: 100dvh;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: 22px 15px;
+  background:
+    radial-gradient(ellipse at 50% 0%, #c6ff000a, transparent 50%),
+    var(--page);
+}
+
+.gp13-auth-card {
+  width: min(100%, 420px);
+  padding: 24px 20px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: 0 15px 60px #0003;
+}
+
+.gp13-logo {
+  width: 170px;
+  height: auto;
+  margin: 0 auto 18px;
+  display: block;
+}
+
+.gp13-auth-card h1 {
+  font-size: 23px;
+  font-weight: 750;
+  text-align: center;
+  letter-spacing: -.6px;
+  margin: 0 0 6px;
+}
+
+.gp13-muted,
+.gp13-security {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.gp13-auth-card > .gp13-muted {
+  text-align: center;
+}
+
+.gp13-test {
+  margin: 16px 0;
+  padding: 9px 11px;
+  border: 1px solid #f59e0b35;
+  background: #f59e0b09;
+  border-radius: 12px;
+  color: #eabd70;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.gp13-form,
+.gp13-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gp13-form {
+  margin-top: 16px;
+}
+
+.gp13-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+}
+
+.gp13-form input:not([type=checkbox]),
+.gp13-form select,
+.gp13-select,
+.gp13-compose input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 13px;
+  font-size: 16px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  outline: none;
+}
+
+.gp13-form input:focus,
+.gp13-form select:focus,
+.gp13-compose input:focus {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px #c6ff000a;
+}
+
+.gp13-password {
+  position: relative;
+}
+
+.gp13-password input {
+  padding-right: 48px !important;
+}
+
+.gp13-password button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+
+.gp13-form .gp13-consent {
+  flex-direction: row;
+  align-items: flex-start;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.gp13-consent input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  accent-color: var(--lime);
+}
+
+.gp13-primary,
+.gp13-secondary,
+.gp13-danger,
+.gp13-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 45px;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  padding: 10px 12px;
+}
+
+.gp13-primary {
+  background: var(--lime);
+  color: var(--lime-ink);
+  font-weight: 750;
+}
+
+.gp13-secondary {
+  background: var(--surface);
+  color: var(--lime);
+  border: 1px solid var(--accent-border);
+}
+
+.gp13-danger {
+  color: #f68a8a;
+  border: 1px solid #ef444430;
+  background: #ef444408;
+}
+
+.gp13-link {
+  color: var(--lime);
+  margin: 5px auto;
+  font-size: 13px;
+}
+
+.gp13-work button:disabled,
+.gp13-auth button:disabled {
+  opacity: .48;
+}
+
+.gp13-security {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  font-size: 11px;
+  margin-top: 8px;
+}
+
+.gp13-error {
+  color: #ff9999;
+  background: #ef444410;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gp13-tabs,
+.gp13-filters {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 4px;
+  min-width: 0;
+}
+
+.gp13-tabs button,
+.gp13-filters button {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 11px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.gp13-tabs .chosen,
+.gp13-filters .chosen {
+  background: var(--accent-surface);
+  color: var(--lime);
+  text-shadow: 0 0 11px #c6ff0035;
+}
+
+.gp13-filters {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.gp13-filters button {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+}
+
+.gp13-work {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 15px;
+}
+
+.gp13-toolbar,
+.gp13-order-top,
+.gp13-summary,
+.gp13-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gp13-toolbar button,
+.gp13-heading button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 7px 4px;
+}
+
+.gp13-toolbar b {
+  color: var(--lime-ink);
+  background: var(--lime);
+  border-radius: 12px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
+.gp13-sheet {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto 80px;
+  padding: 17px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gp13-sheet h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -.35px;
+  flex: 1;
+}
+
+.gp13-order {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: left;
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gp13-order > strong,
+.gp13-summary strong {
+  color: var(--lime);
+}
+
+.gp13-order > span,
+.gp13-order > small,
+.gp13-contact small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.gp13-status {
+  display: inline-flex;
+  border-radius: 20px;
+  padding: 5px 9px;
+  color: var(--lime);
+  background: #c6ff0010;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.gp13-status.in_transit {
+  color: #82b7ff;
+  background: #60a5fa15;
+}
+
+.gp13-status.completed {
+  color: #5fdb94;
+  background: #22c55e13;
+}
+
+.gp13-status.cancelled,
+.gp13-status.dispute {
+  color: #ff9090;
+  background: #ef444414;
+}
+
+.gp13-route {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 5px 0 5px 15px;
+  border-left: 2px solid var(--accent-border);
+  font-size: 17px;
+}
+
+.gp13-route span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.gp13-summary {
+  background: var(--surface);
+  padding: 13px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.gp13-details {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.gp13-detail-row {
+  display: contents;
+}
+
+.gp13-details dt {
+  color: var(--muted);
+}
+
+.gp13-details dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.gp13-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px;
+  background: var(--surface);
+  border-radius: 15px;
+  font-size: 13px;
+}
+
+.gp13-pair {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 9px;
+}
+
+.gp13-chat {
+  min-height: 52dvh;
+}
+
+.gp13-messages {
+  height: 48dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 4px;
+}
+
+.gp13-message {
+  max-width: 85%;
+  align-self: flex-start;
+  padding: 10px 13px;
+  border-radius: 15px 15px 15px 4px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gp13-message.mine {
+  align-self: flex-end;
+  border-radius: 15px 15px 4px 15px;
+  background: var(--accent-surface);
+  border: 1px solid var(--accent-border);
+}
+
+.gp13-message time {
+  display: block;
+  text-align: right;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.gp13-compose {
+  display: flex;
+  gap: 8px;
+}
+
+.gp13-compose button {
+  width: 48px;
+  flex-shrink: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 380px) {
+  .gp13-auth-card { padding: 20px 14px; }
+  .gp13-sheet { padding: 13px; }
+  .gp13-tabs button { font-size: 11px; }
+  .gp13-secondary { font-size: 12px; }
+}
+
+@media (min-width: 850px) {
+  .gp13-work > .gp13-tabs {
+    max-width: 560px;
+    width: 100%;
+    margin: auto;
+  }
+}

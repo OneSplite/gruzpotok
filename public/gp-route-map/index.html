@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Карта — ГрузПоток</title>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="./vendor/maplibre-gl-4.7.1.css">
 <style>
   * { box-sizing: border-box; }
   html, body { width: 100%; height: 100%; margin: 0; overflow: hidden;
@@ -121,11 +121,136 @@
  }
  .mini-col{top:110px}
 }
+
+.gp14-map-error{
+  position:absolute;
+  z-index:100;
+  inset:0;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  background:#14191f;
+  padding:18px;
+  color:#eef2f6;
+  font:14px system-ui,sans-serif;
+}
+
+.gp14-map-error.visible{
+  display:flex;
+}
+
+.gp14-map-error div{
+  max-width:320px;
+}
+
+.gp14-map-error p{
+  color:#acb6c3;
+  line-height:1.5;
+}
+
+.gp14-map-error button{
+  min-height:50px;
+  padding:12px 20px;
+  border:0;
+  border-radius:13px;
+  background:#c6ff00;
+  color:#141a10;
+  font-size:15px;
+  font-weight:700;
+}
+
+.seg button{
+  min-height:44px;
+  font-size:14px;
+}
+
+.mini-col button,
+.maplibregl-ctrl-group button,
+.route-info .reset,
+.sheet-close{
+  width:48px!important;
+  height:48px!important;
+}
+
+.mini-col{
+  top:124px;
+}
+
+.city-count{
+  min-width:38px;
+  height:38px;
+  border-radius:22px;
+  font-size:15px;
+}
+
+.load-row{
+  min-height:58px;
+}
+
+.status{
+  top:67px;
+}
+
+@media(max-width:340px){
+  .seg button{
+    padding:0 8px;
+    font-size:13px;
+  }
+}
+
 </style>
 </head>
 <body>
 
 <div id="map"></div>
+
+<div class="gp14-map-error" id="gp14-map-error">
+  <div>
+    <strong>Карта временно недоступна</strong>
+    <p id="gp14-map-reason">
+      Проверьте подключение к интернету.
+    </p>
+    <button type="button" id="gp14-map-retry">
+      Повторить загрузку
+    </button>
+  </div>
+</div>
+
+<script>
+window.gp14MapReady=false;
+
+window.gp14MapFailure=function(reason){
+  const panel=document.getElementById('gp14-map-error');
+  const text=document.getElementById('gp14-map-reason');
+
+  if(panel && text){
+    text.textContent=reason;
+    panel.classList.add('visible');
+  }
+};
+
+document.getElementById('gp14-map-retry')
+  .addEventListener('click',function(){
+    location.reload();
+  });
+
+window.addEventListener('error',function(){
+  if(!window.gp14MapReady){
+    window.gp14MapFailure(
+      'Ошибка запуска карты. Попробуйте повторить загрузку.'
+    );
+  }
+});
+
+window.setTimeout(function(){
+  if(!window.gp14MapReady){
+    window.gp14MapFailure(
+      'Не удалось получить карту. Проверьте сеть и повторите попытку.'
+    );
+  }
+},26000);
+</script>
 <div class="loading" id="loading">Загрузка карты…</div>
 
 <div class="seg" id="seg">
@@ -154,7 +279,7 @@
   <div class="sheet-list" id="sheet-list"></div>
 </div>
 
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="./vendor/maplibre-gl-4.7.1.js"></script>
 <script>
 (() => {
   const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
@@ -479,17 +604,8 @@
   // Группировка заявок по городу загрузки.
   function buildGroups() {
     const today = todayISO();
-    if (liveShipments === null) {
-      // Демо-режим (карта открыта вне приложения).
-      return [
-        { city: 'Москва', ll: cities['москва'], loads: [
-          { route: 'Москва → Казань', price: '95 000 ₽', meta: 'Тент · 20 т · сегодня', hot: true, id: null },
-          { route: 'Москва → Нижний', price: '54 000 ₽', meta: 'Тент · 15 т · завтра', hot: false, id: null } ] },
-        { city: 'Санкт-Петербург', ll: cities['санкт-петербург'], loads: [
-          { route: 'СПб → Москва', price: '85 000 ₽', meta: 'Тент · 20 т · сегодня', hot: false, id: null } ] },
-      ];
-    }
-    const byCity = {};
+    if (!Array.isArray(liveShipments)) return [];
+    const byCity = Object.create(null);
     for (const s of liveShipments) {
       const city = cityKey(s.from);
       if (!city) continue;
@@ -537,13 +653,31 @@
   function openSheet(group) {
     el.sheetTitle.textContent =
       group.city + ' · заявок: ' + group.loads.length;
-    el.sheetList.innerHTML = group.loads.map((l, i) =>
-      '<div class="load-row" data-i="' + i + '">' +
-        '<div><div class="load-route">' + l.route + '</div>' +
-        '<div class="load-meta">' + l.meta + '</div></div>' +
-        '<div class="load-price' + (l.hot ? ' hot' : '') + '">' +
-        (l.hot ? '🔥 ' : '') + l.price + '</div>' +
-      '</div>').join('');
+    el.sheetList.replaceChildren();
+
+    group.loads.forEach((item, index) => {
+      const row = document.createElement('div');
+      row.className = 'load-row';
+      row.dataset.i = String(index);
+
+      const info = document.createElement('div');
+      const route = document.createElement('div');
+      route.className = 'load-route';
+      route.textContent = item.route;
+
+      const meta = document.createElement('div');
+      meta.className = 'load-meta';
+      meta.textContent = item.meta;
+
+      const price = document.createElement('div');
+      price.className = 'load-price' + (item.hot ? ' hot' : '');
+      price.textContent = (item.hot ? '🔥 ' : '') + item.price;
+
+      info.append(route, meta);
+      row.append(info, price);
+      el.sheetList.append(row);
+    });
+
     el.sheetList.querySelectorAll('.load-row').forEach(row => {
       row.addEventListener('click', () => {
         const item = group.loads[Number(row.dataset.i)];
@@ -690,7 +824,21 @@
     }
   });
 
-  map = new maplibregl.Map({
+  if(typeof maplibregl==='undefined'){
+    window.gp14MapFailure('Не загрузилась библиотека карты.');
+    return;
+  }
+
+  if(typeof maplibregl.supported==='function' &&
+     !maplibregl.supported()){
+    window.gp14MapFailure(
+      'На устройстве недоступен WebGL. Попробуйте обновить Chrome.'
+    );
+    return;
+  }
+
+  try {
+    map = new maplibregl.Map({
     container: 'map',
     cooperativeGestures:false,
     dragPan:true,
@@ -704,12 +852,102 @@
     attributionControl: { compact: true }
   });
 
+  } catch(error) {
+    window.gp14MapFailure(
+      'Не удалось запустить графическое отображение карты.'
+    );
+    return;
+  }
+
+  function gp14ResizeMap(){
+    const container=document.getElementById('map');
+
+    if(!container ||
+       !container.clientWidth ||
+       !container.clientHeight ||
+       !map) return;
+
+    requestAnimationFrame(()=>{
+      try { map.resize(); } catch {}
+    });
+  }
+
+  if(typeof ResizeObserver!=='undefined'){
+    const observer=new ResizeObserver(gp14ResizeMap);
+    observer.observe(document.getElementById('map'));
+  }
+
+  window.addEventListener('resize',gp14ResizeMap);
+
+  window.addEventListener('pageshow',gp14ResizeMap);
+
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden) gp14ResizeMap();
+  });
+
+  window.addEventListener('message',event=>{
+    if(event.origin!==location.origin ||
+       event.source!==window.parent) return;
+
+    if(event.data?.type==='gp-resize-map'){
+      gp14ResizeMap();
+    }
+  });
+
+  let gp14Fallback=false;
+
+  function gp14AlternateStyle(){
+    if(window.gp14MapReady || gp14Fallback) return;
+    gp14Fallback=true;
+
+    try{
+      map.setStyle(STYLES.light);
+    }catch{
+      window.gp14MapFailure(
+        'Не удалось загрузить основной и запасной стиль карты.'
+      );
+    }
+  }
+
+  setTimeout(gp14AlternateStyle,12000);
+
+  map.on('error',event=>{
+    if(!window.gp14MapReady && !gp14Fallback){
+      const status=event?.error?.status;
+
+      if(status===403 || status===404 || status>=500){
+        gp14AlternateStyle();
+      }
+    }
+  });
+
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
   if (role === 'driver') el.seg.classList.add('visible');
 
   map.on('style.load', () => {
-    addOverlays();
+
+    try {
+      addOverlays();
+    } catch(error) {
+      console.error('GP14 map overlay initialization failed');
+
+      window.gp14MapFailure(
+        'Карта загружена, но возникла ошибка слоя маршрута.'
+      );
+
+      return;
+    }
+
+    window.gp14MapReady=true;
+
+    document.getElementById('gp14-map-error')
+      ?.classList.remove('visible');
+
+    gp14ResizeMap();
+
+    setTimeout(gp14ResizeMap,300);
+    setTimeout(gp14ResizeMap,1000);
     el.loading.style.display = 'none';
     window.parent.postMessage({ type: 'gp-map-ready' }, location.origin);
   });

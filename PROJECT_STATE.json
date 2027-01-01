@@ -1,5 +1,5 @@
 {
-  "project": "ГрузПоток 2.0",
+  "project": "ГрузПоток",
   "conversation": "Logistic 2.0",
   "checkpoint": "MEGA 12.3",
   "next": "MEGA 13",
@@ -10,7 +10,10 @@
   "environment": {
     "productionPort": 8091,
     "testPort": 8092,
-    "protectedPorts": [8080, 8091],
+    "protectedPorts": [
+      8080,
+      8091
+    ],
     "protectedProject": "Cyber Pars",
     "cpuCores": 2,
     "ramGiB": 1.8,
@@ -119,5 +122,90 @@
     "Telegram notifications",
     "Automatic backups",
     "Restore testing"
+  ],
+  "current_version": "MEGA 14.4",
+  "chat": "Logistic 3.0",
+  "next_chat": "Logistic 4.0",
+  "checkpoint_timestamp": "20270101-011312",
+  "active_deployment": {
+    "frontend": "gruzpotok13-https",
+    "api": "gruzpotok13-https-api",
+    "database": "gruzpotok12-db-1",
+    "port": 8092,
+    "protocol": "HTTPS",
+    "certificate": "private test CA",
+    "production_port": 8091,
+    "reserve_port": 8090,
+    "protected_port": 8080
+  },
+  "database_state": {
+    "engine": "PostgreSQL",
+    "major_version": 17,
+    "applied_migrations": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "next_migration": 5,
+    "existing_tables": 24,
+    "recreate_database": false
+  },
+  "verified_checkpoints": {
+    "mega13_isolated_http_tests_passed": 39,
+    "real_users_created": true,
+    "real_assignments_created": true,
+    "real_conversations_created": true,
+    "messages_stored_in_postgresql": true,
+    "https_server_checks_passed": true
+  },
+  "implemented_features": [
+    "Phone and password registration",
+    "Argon2id password hashing",
+    "Server sessions and logout",
+    "CSRF and Origin protection",
+    "Role-based business API",
+    "Driver and logistician accounts",
+    "Vehicles",
+    "Shipment publication",
+    "Shipment acceptance",
+    "Concurrent acceptance protection",
+    "Trip start, completion, cancellation and release",
+    "Dispute creation",
+    "PostgreSQL conversations and messages",
+    "Internal notifications",
+    "Fullscreen mobile chat",
+    "Conversation search and date grouping",
+    "Animated navigation slider",
+    "Animated truck loader",
+    "Local MapLibre library",
+    "Fullscreen map interface",
+    "Avatar initials",
+    "Local photo preview only"
+  ],
+  "pending_features": [
+    "Verify Android TLS trust",
+    "Fix map \u0063ollapse latency",
+    "Improve lime visual design",
+    "Server-side message read markers",
+    "Unread message counters",
+    "Last message preview",
+    "Persistent moderated avatars",
+    "Profile editing and completion",
+    "Driver verification",
+    "Reputation and reviews",
+    "Structured shipment forms",
+    "Advance payment terms",
+    "Payment provider integration",
+    "Precise authorized pickup points",
+    "Driver navigation",
+    "Truck-aware routing",
+    "Approximate location sharing",
+    "Telegram notifications",
+    "Telegram authentication",
+    "Other external identity providers",
+    "Messenger preferences",
+    "Server-side route subscriptions",
+    "Privacy-aware logistics analytics"
   ]
 }

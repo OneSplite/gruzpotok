@@ -1,7 +1,5 @@
-.git
-node_modules
-.env
-.env.*
-*.log
-*.dump
-*.sql.gz
+*
+!package.json
+!package-lock.json
+!src
+!src/**

@@ -1,0 +1,83 @@
+.gp14-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 190px;
+  padding: 22px 12px;
+  color: var(--lime, #c6ff00);
+}
+
+.gp14-loader svg {
+  width: min(235px, 80%);
+  height: auto;
+  overflow: hidden;
+  filter: drop-shadow(0 3px 12px #c6ff0010);
+}
+
+.gp14-loader span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted, #a5b0b9);
+  text-align: center;
+}
+
+.gp14-loader.compact {
+  min-height: 100px;
+  padding: 8px;
+}
+
+.gp14-loader.compact svg {
+  width: 146px;
+}
+
+.gp14-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gp14-spin .7s linear infinite;
+}
+
+.gp14-road {
+  animation: gp14-road .45s linear infinite;
+}
+
+.gp14-truck-body {
+  animation: gp14-bounce 1.1s ease-in-out infinite;
+}
+
+.gp14-speed {
+  animation: gp14-speed .75s ease-in-out infinite;
+}
+
+@keyframes gp14-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes gp14-road {
+  from { transform: translateX(0); }
+  to { transform: translateX(-36px); }
+}
+
+@keyframes gp14-bounce {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-1.4px); }
+}
+
+@keyframes gp14-speed {
+  0%,100% {
+    opacity: .18;
+    transform: translateX(3px);
+  }
+
+  50% {
+    opacity: .8;
+    transform: translateX(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp14-loader * {
+    animation: none !important;
+  }
+}

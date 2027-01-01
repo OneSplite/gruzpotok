@@ -1,3 +1,23 @@
+CURRENT VERSION: MEGA 14.4
+CURRENT CHAT: Logistic 3.0
+NEXT CHAT: Logistic 4.0
+
+READ FIRST: docs/LOGISTIC_4_HANDOVER.md
+
+Authoritative current context is in the handover document.
+
+Backend API implemented and used.
+Real registration, sessions, assignments and chat exist.
+Public development HTTPS port: 8092.
+Production 8091 requires separate approval.
+Next migration: 005.
+
+Never touch Cyber Pars or port 8080.
+
+Historical context follows below.
+
+================ HISTORY ================
+
 =============================================
 ГРУЗПОТОК 2.0 — FAST MIGRATION CONTEXT
 =============================================

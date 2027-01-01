@@ -1,3 +1,8 @@
+import { ScreenBoundary } from './mega14/ScreenBoundary'
+import { AuthGate } from './mega13/Auth'
+import { Workspace, type Order } from './mega13/Workspace'
+import { api, errorText, type Account, type Vehicle } from './mega13/api'
+import './mega13/mega13.css'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import {
@@ -10,7 +15,7 @@ import {
   paymentMethods, requestedVehicleTypes, sameSettlement, validPhone, validPickup, validRoute, vehicleTypes,
 } from '../shared/freight.mjs'
 import type { Shipment } from '../shared/freight.mjs'
-import { CLODEX_DATA_URL, submitClodexForm } from './lib/clodexData'
+
 import { SettlementAutocomplete } from './SettlementAutocomplete'
 import { RouteMap } from './RouteMap'
 import { BottomNav } from './BottomNav'
@@ -30,23 +35,6 @@ type Modal = { kind: 'privacy' } | { kind: 'shipment' | 'deleteShipment'; shipme
 const driverVehicleOptions = ['', ...vehicleTypes]
 const customVehicleOption = 'Другой вид транспорта'
 const requestVehicleOptions = [...requestedVehicleTypes, customVehicleOption]
-const driverRegistrationKey = 'gruzpotok.driver.registration.v1'
-const driverRegistrationFields = [
-  { name: 'fullName', label: 'Фамилия, имя, отчество', autoComplete: 'name', maxLength: 160 },
-  { name: 'truckNumber', label: 'Номер тягача', autoComplete: 'off', maxLength: 24 },
-  { name: 'trailerNumber', label: 'Номер прицепа', autoComplete: 'off', maxLength: 24 },
-  { name: 'inn', label: 'ИНН', autoComplete: 'off', maxLength: 12 },
-  { name: 'phone', label: 'Номер телефона', autoComplete: 'tel', maxLength: 25 },
-] as const
-type DriverField = (typeof driverRegistrationFields)[number]['name']
-type DriverDetails = Record<DriverField, string>
-const emptyDriverDetails: DriverDetails = { fullName: '', truckNumber: '', trailerNumber: '', inn: '', phone: '' }
-
-function readPageRole(): Role {
-  const query = new URLSearchParams(window.location.search)
-  return window.location.hash === '#driver' || query.get('role') === 'driver' ? 'driver' : 'logistician'
-}
-
 function fieldDescription(id: string, error?: string) {
   return error ? `${id}-error` : undefined
 }
@@ -66,146 +54,6 @@ function Label({ id, children, error, className = '', required = true, control }
       {error && <p className="field-error" id={`${id}-error`}>{error}</p>}
     </div>
   )
-}
-
-function DriverRegistration({ telegramUser, onOpenPrivacy, onSaved }: {
-  telegramUser?: TelegramUser
-  onOpenPrivacy: () => void
-  onSaved: (message: string) => void
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const busy = useRef(false)
-  const [details, setDetails] = useState(emptyDriverDetails)
-  const [consent, setConsent] = useState(false)
-  const [errors, setErrors] = useState<Partial<Record<DriverField | 'consent', string>>>({})
-  const [saveError, setSaveError] = useState('')
-  const [saving, setSaving] = useState(false)
-  const savedDetails = useRef<DriverDetails | null>(null)
-  const storageKey = telegramUser ? `${driverRegistrationKey}.${telegramUser.id}` : driverRegistrationKey
-
-  function openRegistration() {
-    const prefilled = { ...emptyDriverDetails, ...savedDetails.current }
-    try {
-      const saved: Partial<DriverDetails> | null = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-      for (const { name, maxLength } of driverRegistrationFields) {
-        const value = saved?.[name]
-        if (typeof value === 'string') prefilled[name] = value.slice(0, maxLength)
-      }
-    } catch {
-      // The form remains available if browser storage cannot be read.
-    }
-    const telegramName = [telegramUser?.last_name, telegramUser?.first_name].filter(Boolean).join(' ')
-    setDetails({ ...prefilled, fullName: prefilled.fullName || telegramName })
-    setConsent(false)
-    setErrors({})
-    setSaveError('')
-    dialogRef.current?.showModal()
-  }
-
-  async function register(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy.current) return
-    const form = event.currentTarget
-    const formData = new FormData(form)
-    const honeypot = formData.get('_gotcha')
-    if (honeypot) return
-
-    const values = { ...emptyDriverDetails }
-    for (const { name } of driverRegistrationFields) {
-      values[name] = String(formData.get(name) ?? '').trim()
-    }
-    setDetails(values)
-    const nextErrors: typeof errors = {}
-    if (!/\p{L}/u.test(values.fullName)) nextErrors.fullName = 'Укажите фамилию, имя и отчество при наличии.'
-    if (!values.truckNumber) nextErrors.truckNumber = 'Укажите номер тягача.'
-    if (!values.trailerNumber) nextErrors.trailerNumber = 'Укажите номер прицепа.'
-    if (!/^(?:\d{10}|\d{12})$/.test(values.inn)) nextErrors.inn = 'ИНН должен содержать 10 или 12 цифр.'
-    if (!validPhone(values.phone)) nextErrors.phone = 'Укажите номер телефона с кодом города или оператора.'
-    if (!consent) nextErrors.consent = 'Подтвердите согласие на обработку персональных данных.'
-    setErrors(nextErrors)
-    setSaveError('')
-    const firstError = Object.keys(nextErrors)[0]
-    if (firstError) {
-      form.querySelector<HTMLElement>(`#driver-registration-${firstError}`)?.focus()
-      return
-    }
-
-    busy.current = true
-    setSaving(true)
-    const registration = { ...values, consent, consentAt: new Date().toISOString() }
-    try {
-      if (CLODEX_DATA_URL) {
-        await submitClodexForm('leads', { type: 'driver_registration', ...registration, _gotcha: honeypot })
-      }
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(registration))
-      } catch (error) {
-        if (!CLODEX_DATA_URL) throw error
-      }
-      savedDetails.current = values
-      dialogRef.current?.close()
-      setDetails(emptyDriverDetails)
-      setConsent(false)
-      onSaved(CLODEX_DATA_URL ? 'Анкета водителя отправлена.' : 'Анкета водителя сохранена в этом браузере.')
-    } catch {
-      setSaveError(CLODEX_DATA_URL
-        ? 'Не удалось отправить анкету. Попробуйте ещё раз.'
-        : 'Не удалось сохранить анкету. Проверьте настройки хранения данных в браузере.')
-    } finally {
-      busy.current = false
-      setSaving(false)
-    }
-  }
-
-  return <>
-    <div className="driver-registration-entry">
-      <button type="button" className="driver-registration-button" aria-haspopup="dialog" aria-controls="driver-registration"
-        onClick={openRegistration}>
-        <UserRound size={18} aria-hidden="true" /> Регистрация водителя <ArrowRight size={17} aria-hidden="true" />
-      </button>
-    </div>
-    <dialog id="driver-registration" ref={dialogRef} className="dialog" aria-labelledby="driver-registration-title"
-      onCancel={event => { if (busy.current) event.preventDefault() }}
-      onClick={event => { if (event.target === event.currentTarget && !busy.current) dialogRef.current?.close() }}>
-      <div className="dialog-body">
-        <button type="button" className="icon-button close-dialog" aria-label="Закрыть регистрацию" disabled={saving}
-          onClick={() => dialogRef.current?.close()}><X size={19} /></button>
-        <div className="section-icon"><UserRound size={21} aria-hidden="true" /></div>
-        <h2 id="driver-registration-title">Регистрация водителя</h2>
-        <form className="freight-form" onSubmit={register} noValidate>
-          <fieldset disabled={saving}>
-            <div className="field-grid registration-fields">
-              {driverRegistrationFields.map(({ name, label, autoComplete, maxLength }) => {
-                const id = `driver-registration-${name}`
-                return <Label key={name} id={id} error={errors[name]} className={name === 'fullName' ? 'wide-field' : undefined}
-                  control={<div className="control">
-                    <input id={id} name={name} required autoComplete={autoComplete} maxLength={maxLength}
-                      type={name === 'phone' ? 'tel' : 'text'} inputMode={name === 'inn' ? 'numeric' : undefined}
-                      aria-invalid={Boolean(errors[name]) || undefined} aria-describedby={fieldDescription(id, errors[name])}
-                      value={details[name]} onChange={event => {
-                        setDetails({ ...details, [name]: event.target.value })
-                        setErrors({ ...errors, [name]: undefined })
-                      }} />
-                  </div>}>{label}</Label>
-              })}
-            </div>
-            <div className="consent-field">
-              <input id="driver-registration-consent" type="checkbox" required checked={consent}
-                aria-labelledby="driver-registration-consent-label driver-registration-policy"
-                aria-invalid={Boolean(errors.consent) || undefined} aria-describedby={errors.consent ? 'driver-registration-consent-error' : undefined}
-                onChange={event => { setConsent(event.target.checked); setErrors({ ...errors, consent: undefined }) }} />
-              <span><label id="driver-registration-consent-label" htmlFor="driver-registration-consent">Даю согласие на обработку персональных данных в соответствии с</label>{' '}
-                <button id="driver-registration-policy" type="button" aria-haspopup="dialog" onClick={onOpenPrivacy}>Политикой конфиденциальности</button></span>
-            </div>
-            {errors.consent && <p className="field-error" id="driver-registration-consent-error">{errors.consent}</p>}
-          </fieldset>
-          <div hidden aria-hidden="true"><label>Оставьте поле пустым <input name="_gotcha" autoComplete="off" tabIndex={-1} /></label></div>
-          {saveError && <p className="field-error" role="alert">{saveError}</p>}
-          <button className="primary-button" type="submit" disabled={saving}><Check size={17} aria-hidden="true" /> {saving ? 'Сохраняем…' : 'Сохранить анкету'}</button>
-        </form>
-      </div>
-    </dialog>
-  </>
 }
 
 type StyledSelectProps = {
@@ -362,13 +210,25 @@ function ShipmentCard({ shipment, onOpen }: { shipment: Shipment; onOpen: (shipm
   )
 }
 
-function App({ telegram }: { telegram?: TelegramWebApp }) {
-  const [role, setRole] = useState(readPageRole)
-  const [shipments, setShipments] = useState(() => readList(shipmentKey))
+function Cabinet({ account, telegram }: {
+  account: Account
+  telegram?: TelegramWebApp
+}) {
+  const role = account.role
+  const [view, setView] = useState('home')
+  const [selected, setSelected] = useState('')
+  const [trips, setTrips] = useState<Order[]>([])
+  const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const [connectionError, setConnectionError] = useState('')
+  const requestSequence = useRef(0)
+  const [shipments, setShipments] = useState<Order[]>([])
   const [subscriptions, setSubscriptions] = useState(() => readList(subscriptionKey))
   const [vehicleType, setVehicleType] = useState(readVehicleType)
   const [readIds, setReadIds] = useState(() => readList(readKey))
-  const [form, setForm] = useState(readRequestDraft)
+  const [form, setForm] = useState<FreightForm>(() => ({
+    ...emptyForm,
+    phone: account.phone,
+  }))
   const [errors, setErrors] = useState<Errors>({})
   const [showStops, setShowStops] = useState(() => Boolean(form.stops))
   const [routeDraft, setRouteDraft] = useState(readRouteDraft)
@@ -395,7 +255,7 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
     if (field === 'requiredVehicle') return false
     return field === 'from' || field === 'to' ? Boolean(form[field].text) : Boolean(form[field])
   })
-  const template = shipments.find(shipment => !shipment.demo) ?? (CLODEX_DATA_URL ? undefined : demoRequest)
+  const template = role === 'logistician' ? shipments[0] : undefined
   const recentDriverSettlements = subscriptions.flatMap(route => [
     { name: route.from, area: route.fromArea }, { name: route.to, area: route.toArea },
   ])
@@ -405,38 +265,75 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
   const notifications = matches.filter(shipment => subscriptions.some(route =>
     shipment.createdAt >= route.createdAt && matchesRoute(shipment, route)))
   const unread = notifications.filter(shipment => !readIds.includes(shipment.id)).length
-  const recent = [...shipments, ...(CLODEX_DATA_URL ? [] : demoShipments.slice(0, Math.max(0, 3 - shipments.length)))]
+  const recent = shipments
 
-  useEffect(() => saveRequestDraft(form), [form])
+  async function refresh() {
+    const sequence = ++requestSequence.current
+
+    try {
+      const [orders, ownTrips, transport] = await Promise.all([
+        api(role === 'driver' ? '/shipments' : '/shipments/mine'),
+        role === 'driver'
+          ? api('/trips')
+          : Promise.resolve({ trips: [] }),
+        role === 'driver'
+          ? api('/vehicles')
+          : Promise.resolve({ vehicles: [] }),
+      ])
+
+      if (sequence !== requestSequence.current) return
+
+      const incoming = orders.shipments as Order[]
+
+      setShipments(previous =>
+        JSON.stringify(previous) === JSON.stringify(incoming)
+          ? previous : incoming
+      )
+
+      setTrips(previous =>
+        JSON.stringify(previous) === JSON.stringify(ownTrips.trips)
+          ? previous : ownTrips.trips
+      )
+
+      setVehicles(previous =>
+        JSON.stringify(previous) === JSON.stringify(transport.vehicles)
+          ? previous : transport.vehicles
+      )
+
+      setConnectionError('')
+    } catch (error) {
+      if (sequence === requestSequence.current) {
+        setConnectionError(errorText(error))
+      }
+    }
+  }
+
+  useEffect(() => {
+    void refresh()
+
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh()
+    }, 7000)
+
+    const resume = () => {
+      if (!document.hidden) void refresh()
+    }
+
+    document.addEventListener('visibilitychange', resume)
+
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', resume)
+      requestSequence.current++
+    }
+  }, [account.id])
+
   useEffect(() => writeDraft(routeDraftKey, routeDraft), [routeDraft])
 
   useEffect(() => {
     if (form.distance) return
     const distance = calculateRouteDistance(form.from.text, form.to.text, form.stops)
     if (distance) setForm(previous => ({ ...previous, distance: String(distance) }))
-  }, [])
-
-  useEffect(() => {
-    function synchronize(event: StorageEvent) {
-      if (!event.key || event.key === shipmentKey) {
-        currentShipments.current = readList(shipmentKey)
-        setShipments(currentShipments.current)
-      }
-      if (!event.key || event.key === subscriptionKey) setSubscriptions(readList(subscriptionKey))
-      if (!event.key || event.key === vehicleKey) setVehicleType(readVehicleType())
-      if (!event.key || event.key === readKey) setReadIds(readList(readKey))
-    }
-    function readHash() {
-      setRole(readPageRole())
-    }
-    window.addEventListener('storage', synchronize)
-    window.addEventListener('hashchange', readHash)
-    window.addEventListener('popstate', readHash)
-    return () => {
-      window.removeEventListener('storage', synchronize)
-      window.removeEventListener('hashchange', readHash)
-      window.removeEventListener('popstate', readHash)
-    }
   }, [])
 
   useEffect(() => {
@@ -499,20 +396,6 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
     return () => window.removeEventListener('message', openFromMap)
   }, [shipments])
 
-  function changeRole(next: Role) {
-    if (role === next) return
-    const url = new URL(window.location.href)
-    if (hasTelegramLaunch()) {
-      if (next === 'driver') url.searchParams.set('role', 'driver')
-      else url.searchParams.delete('role')
-    } else {
-      url.searchParams.delete('role')
-      url.hash = next === 'driver' ? '#driver' : ''
-    }
-    window.history.pushState(null, '', url)
-    setRole(next)
-  }
-
   function updateField<K extends keyof FreightForm>(field: K, value: FreightForm[K]) {
     const routeChanged = field === 'from' || field === 'to' || field === 'stops'
     if (field === 'distance') distanceManuallyEdited.current = true
@@ -544,7 +427,7 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
 
   function clearRequest() {
     distanceManuallyEdited.current = false
-    setForm(emptyForm)
+    setForm({ ...emptyForm, phone: account.phone })
     setErrors({})
     setShowStops(false)
   }
@@ -596,22 +479,27 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
     busy.current = true
     setSaving(true)
     try {
-      const shipment: Shipment = { ...result.shipment, id: makeId(), createdAt: Date.now() }
-      await submitClodexForm('leads', { ...shipment, ...telegramUserPayload(telegram), phoneConsent: form.phoneConsent, _gotcha: honeypot })
-      const stored = readList(shipmentKey, currentShipments.current)
-      const updated = [shipment, ...stored].sort((a, b) => b.createdAt - a.createdAt)
-      const persisted = writeList(shipmentKey, updated)
-      currentShipments.current = updated
-      setShipments(updated)
+      const created = await api('/shipments', {
+        ...result.shipment,
+        phoneConsent: form.phoneConsent,
+      })
+
       clearRequest()
-      let message = CLODEX_DATA_URL ? 'Заявка отправлена и сохранена в браузере.' : 'Заявка опубликована в этом браузере.'
-      if (!persisted) {
-        const action = CLODEX_DATA_URL ? 'Заявка отправлена.' : 'Заявка добавлена.'
-        message = `${action} В кабинете она доступна до перезагрузки страницы.`
-      }
-      setToast({ message, kind: 'success' })
-    } catch {
-      setToast({ message: 'Не удалось отправить заявку. Попробуйте ещё раз.', kind: 'error' })
+      setView('mine')
+      setSelected(created.id)
+      window.scrollTo({ top: 0 })
+
+      setToast({
+        message: 'Опубликовано: GP-' + created.orderNumber,
+        kind: 'success',
+      })
+
+      await refresh()
+    } catch (error) {
+      setToast({
+        message: errorText(error),
+        kind: 'error',
+      })
     } finally {
       setSaving(false)
       busy.current = false
@@ -660,38 +548,51 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
   function openShipment(shipment: Shipment) {
     if (notifications.some(item => item.id === shipment.id)) markRead([shipment.id])
     setInboxOpen(false)
-    setModal({ kind: 'shipment', shipment })
+    setSelected(shipment.id)
+    window.scrollTo({ top: 0 })
   }
 
   function deleteShipment(shipment: Shipment) {
-    if (role !== 'logistician' || shipment.demo) return
-    const stored = readList(shipmentKey, currentShipments.current)
-    const updated = stored.filter(item => item.id !== shipment.id)
-    const persisted = writeList(shipmentKey, updated)
-    currentShipments.current = updated
-    setShipments(updated)
-    const updatedReadIds = readList(readKey, readIds).filter(id => id !== shipment.id)
-    writeList(readKey, updatedReadIds)
-    setReadIds(updatedReadIds)
     setModal(null)
-    setToast({ message: persisted ? 'Заявка удалена.' : 'Заявка скрыта до закрытия страницы. Браузер не сохранил удаление.', kind: 'success' })
+    setSelected(shipment.id)
   }
-
   return (
     <>
       <BottomNav
-  role={role}
-  onChat={()=>setToast({
-    message:'Чат пока не подключён',
-    kind:'success'
-  })}
-/>
+        role={role}
+        view={view}
+        onChat={() => {
+          setSelected('')
+          setView('chats')
+          window.scrollTo({ top: 0 })
+        }}
+        onMap={() => {
+          setSelected('')
+          setView('home')
+          window.setTimeout(() => {
+            document.querySelector('.gp-route-map-block')
+              ?.scrollIntoView({ block: 'center' })
+          }, 100)
+        }}
+        onOrders={() => {
+          setSelected('')
+          setView(role === 'driver' ? 'available' : 'mine')
+          window.scrollTo({ top: 0 })
+        }}
+        onProfile={() => {
+          setSelected('')
+          setView('profile')
+          window.scrollTo({ top: 0 })
+        }}
+      />
 <header className="topbar">
         <div className="shell topbar-inner">
           <Brand />
           <div className="topbar-actions">
             {telegramUser && <span className="telegram-user">{telegramUser.first_name}{telegramUser.username ? ` · @${telegramUser.username}` : ''}</span>}
-            <span className="system-status" data-demo={!CLODEX_DATA_URL}><span />{CLODEX_DATA_URL ? 'Веб-кабинет' : 'Демо-режим'}</span>
+            <span className="system-status" data-demo={false}>
+              <span />{connectionError ? 'Нет связи' : 'Кабинет'}
+            </span>
             <div className="inbox-anchor" ref={inboxRef}>
               <button type="button" className="icon-button inbox-toggle" aria-label={unread ? `Уведомления, новых: ${unread}` : 'Уведомления'}
                 aria-expanded={inboxOpen} onClick={() => setInboxOpen(value => !value)} ref={bellRef}>
@@ -718,6 +619,25 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
       </header>
 
       <main className="shell main-shell">
+        <Workspace
+          account={account}
+          orders={shipments}
+          trips={trips}
+          vehicles={vehicles}
+          refresh={refresh}
+          selected={selected}
+          select={setSelected}
+          view={view}
+          setView={setView}
+          connectionError={connectionError}
+        />
+
+        <div
+          hidden={view !== 'home' || Boolean(selected)}
+          style={view === 'home' && !selected
+            ? { display: 'contents' }
+            : undefined}
+        >
         <section className={role === 'driver' ? 'hero hero--driver' : 'hero'} aria-labelledby="hero-heading">
           <div className="hero-photos">
             <div className="hero-photo">
@@ -740,18 +660,6 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
             )}
           </div>
         </section>
-
-        <nav className="role-nav" aria-label="Разделы">
-          <button type="button" className={`role-button ${role === 'logistician' ? 'selected' : ''}`}
-            aria-pressed={role === 'logistician'} onClick={() => changeRole('logistician')}>
-            <ClipboardList size={20} /> <span className="role-label">Логист</span>
-          </button>
-          <button type="button" className={`role-button ${role === 'driver' ? 'selected' : ''}`}
-            aria-pressed={role === 'driver'} onClick={() => changeRole('driver')}>
-            <Truck size={21} /> <span className="role-label">Водитель</span>
-            {unread > 0 && <span className="role-count">{unread}</span>}
-          </button>
-        </nav>
 
         {role === 'logistician' ? (
           <div key="logistician" className="dashboard request-dashboard">
@@ -942,9 +850,6 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
                 {recent.length ? <div className="shipment-list">
                   {recent.map(shipment => <div className="logistician-shipment" key={shipment.id}>
                     <ShipmentCard shipment={shipment} onOpen={openShipment} />
-                    {!shipment.demo && <button type="button" className="icon-button delete-shipment"
-                      title="Удалить заявку" aria-label={`Удалить заявку: ${shipment.from} — ${shipment.to}`}
-                      onClick={() => setModal({ kind: 'deleteShipment', shipment })}><Trash2 size={18} aria-hidden="true" /></button>}
                   </div>)}
                 </div> : <div className="empty-state"><p>Опубликованные заявки появятся здесь.</p></div>}
               </section>
@@ -956,8 +861,6 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
           </div>
         ) : (
           <div key="driver" className="dashboard driver-dashboard">
-            <DriverRegistration telegramUser={telegramUser} onOpenPrivacy={() => setModal({ kind: 'privacy' })}
-              onSaved={message => setToast({ message, kind: 'success' })} />
             <section className="panel primary-panel" aria-labelledby="subscription-title">
               <div className="section-heading">
                 <div className="section-icon"><BellRing size={21} /></div>
@@ -1010,7 +913,7 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
               <section className="panel listings" aria-labelledby="matches-title">
                 <div className="section-heading">
                   <div className="section-icon neutral-icon"><Crosshair size={21} /></div>
-                  <div><h2 id="matches-title">Грузы по пути</h2><p>Откройте заявку, чтобы узнать условия и телефон логиста.</p></div>
+                  <div><h2 id="matches-title">Грузы по пути</h2><p>Телефон логиста станет доступен после принятия заказа.</p></div>
                 </div>
                 {matches.length ? <div className="shipment-list">
                   {matches.map(shipment => <ShipmentCard key={shipment.id} shipment={shipment} onOpen={openShipment} />)}
@@ -1022,11 +925,12 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
               </section>
               <div className="notice">
                 <div className="notice-icon"><BellRing size={18} /></div>
-                <div><h3>Уведомления в веб-кабинете</h3><p>Значок колокольчика покажет новые заявки. Веб-кабинет проверяет совпадения с заявками, сохранёнными в этом браузере.</p></div>
+                <div><h3>Уведомления в веб-кабинете</h3><p>Значок колокольчика покажет новые заявки. Подписки хранятся на устройстве. Грузы загружаются с сервера.</p></div>
               </div>
             </aside>
           </div>
         )}
+        </div>
       </main>
 
       <footer className="shell footer">
@@ -1049,17 +953,15 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
           {modal.kind === 'privacy' ? <>
             <div className="section-icon"><ClipboardList size={22} /></div>
             <h2 id="dialog-title">Политика конфиденциальности</h2>
-            <p>Сервис сохраняет данные о грузе, маршруте и контактный номер логиста. Номер виден в опубликованной заявке, чтобы водители могли связаться с логистом.</p>
-            <p>Для регистрации водителя сервис обрабатывает ФИО, номера тягача и прицепа, ИНН, телефон, отметку и время согласия. Данные анкеты используются для регистрации и связи с водителем{CLODEX_DATA_URL ? ' и отправляются в подключённое хранилище сервиса' : ''}. После сохранения анкеты её данные хранятся в этом браузере для автозаполнения до очистки данных сайта.</p>
-            <p>Не указывайте личные данные в комментарии. Настройки маршрутов и история веб-кабинета хранятся в вашем браузере и удаляются при очистке данных сайта. Черновики заявки и маршрута сохраняются для восстановления в текущей вкладке.</p>
+            <p>Анкета, грузы, назначения и переписка сохраняются на сервере ГрузПотока.</p>
+            <p>Контактные данные доступны участникам назначенной перевозки. Телефон при тестовой регистрации не подтверждается.</p>
+            <p>Используйте только вымышленные данные. Подписки на направления хранятся в браузере.</p>
             {twoGisSuggestionsEnabled && <p>Чтобы показать подсказки, сервис отправляет поисковый текст из полей населённых пунктов в 2ГИС. Точный адрес можно добавить после запятой в полях погрузки и выгрузки.</p>}
-            {CLODEX_DATA_URL && <p>Заявки веб-кабинета также отправляются в подключённое хранилище сервиса.</p>}
           </> : modal.kind === 'deleteShipment' ? <>
             <div className="section-icon delete-icon"><Trash2 size={22} aria-hidden="true" /></div>
             <h2 id="dialog-title">Удалить заявку?</h2>
             <p><strong>{modal.shipment.from} → {modal.shipment.to}</strong></p>
             <p>Заявка исчезнет из списка опубликованных грузов и уведомлений веб-кабинета в этом браузере.</p>
-            {CLODEX_DATA_URL && <p>Отправленная ранее копия в хранилище CLODEx Forms сохранится.</p>}
             <div className="dialog-actions">
               <button type="button" className="dialog-action" ref={cancelDeletionRef} onClick={() => setModal(null)}>Отмена</button>
               <button type="button" className="dialog-action danger-button" onClick={() => deleteShipment(modal.shipment)}>
@@ -1097,4 +999,24 @@ function App({ telegram }: { telegram?: TelegramWebApp }) {
   )
 }
 
+function App({ telegram }: { telegram?: TelegramWebApp }) {
+  return (
+    <ScreenBoundary><AuthGate>
+      {account => (
+        <Cabinet
+          key={account.id}
+          account={account}
+          telegram={telegram}
+        />
+      )}
+    </AuthGate></ScreenBoundary>
+  )
+}
+
 export default App
+
+
+import './mega14/mobile.css'
+import './mega14/modern.css'
+import './mega14/motion.css'
+import './mega14/lime.css'
